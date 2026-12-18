@@ -1,77 +1,125 @@
-import { useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { useAppData } from '../../context/AppDataContext';
-import { Badge, Button, Card, EmptyState, statusTone } from '../../components/ui';
-import { prettyDate, today } from '../../utils/storage';
-
-const NEXT = { Confirmed: 'Waiting', Waiting: 'Completed' };
+// src/pages/doctor/DoctorAppointments.jsx
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, CheckCircle2, Clock, Video } from 'lucide-react';
+import { supabase } from '../../services/supabaseClient';
+import { Badge, Button, Card } from '../../components/ui';
+import { prettyDate } from '../../utils/storage';
 
 export default function DoctorAppointments() {
-  const { user } = useAuth();
-  const { appointments } = useAppData();
-  const [filter, setFilter] = useState('today');
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const mine = appointments
-    .filter((a) => a.doctorId === user?.doctorId)
-    .filter((a) => (filter === 'today' ? a.date === today() : a.date > today()))
-    .sort((a, b) => a.time.localeCompare(b.time));
+  const loadAppointments = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data, error: err } = await supabase
+        .from('appointments')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (err) throw err;
+      setAppointments(data || []);
+    } catch (e) {
+      console.error(e);
+      setError(e.message || 'Could not load appointments.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAppointments();
+  }, []);
+
+  const approveAppointment = async (id) => {
+    try {
+      const { error: err } = await supabase
+        .from('appointments')
+        .update({ status: 'approved' })
+        .eq('id', id);
+
+      if (err) throw err;
+      await loadAppointments();
+    } catch (e) {
+      alert('Failed to approve: ' + (e.message || 'Unknown error'));
+    }
+  };
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-slate-900">Appointments & Queue</h1>
-
-      <div className="flex gap-2">
-        {['today', 'upcoming'].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold capitalize ${
-              filter === f ? 'bg-brand-600 text-white' : 'border border-slate-200 bg-white text-slate-600'
-            }`}
-          >
-            {f}
-          </button>
-        ))}
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Doctor Appointments</h1>
+        <p className="text-sm text-slate-500">
+          Approve patient bookings and launch secure video consultations.
+        </p>
       </div>
 
-      {mine.length === 0 ? (
-        <EmptyState title="No appointments in this view" />
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl text-sm">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="text-slate-500">Loading appointments...</p>
+      ) : appointments.length === 0 ? (
+        <p className="text-slate-500">No appointments found.</p>
       ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Patient</th>
-                <th className="px-4 py-3">Date & time</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {mine.map((a) => (
-                <tr key={a.id}>
-                  <td className="px-4 py-3 font-semibold text-slate-500">{a.queueNo}</td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-slate-800">{a.patientName}</p>
-                    <p className="text-xs text-slate-400">{a.patientCode}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{prettyDate(a.date)}<br /><span className="text-xs text-slate-400">{a.time}</span></td>
-                  <td className="px-4 py-3"><Badge tone={statusTone(a.status)}>{a.status}</Badge></td>
-                  <td className="px-4 py-3 text-right">
-                    {NEXT[a.status] ? (
-                      <Button variant="outline" className="!px-3 !py-1.5 !text-xs">
-                        Mark {NEXT[a.status]}
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <div className="grid gap-4 md:grid-cols-2">
+          {appointments.map((a) => {
+            const status = String(a.status || 'pending').toLowerCase();
+            return (
+              <Card key={a.id} className="p-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-bold text-slate-900">
+                      {a.patient_name || 'Patient'}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {a.specialization} · {a.clinic || 'MediConnect Clinic'}
+                    </p>
+                  </div>
+                  <Badge
+                    tone={status === 'approved' ? 'green' : status === 'pending' ? 'amber' : 'red'}
+                  >
+                    {status.toUpperCase()}
+                  </Badge>
+                </div>
+
+                <div className="space-y-1 text-xs text-slate-600">
+                  <p className="flex items-center gap-1.5">
+                    <CalendarDays size={14} /> {prettyDate(a.appointment_date)}
+                  </p>
+                  <p className="flex items-center gap-1.5">
+                    <Clock size={14} /> {a.appointment_time || '—'}
+                  </p>
+                  <p className="text-slate-400">ID: {a.id}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  {status === 'pending' && (
+                    <Button
+                      variant="soft"
+                      onClick={() => approveAppointment(a.id)}
+                      className="!py-1.5 !text-xs flex items-center gap-1"
+                    >
+                      <CheckCircle2 size={14} /> Approve
+                    </Button>
+                  )}
+
+                  <Link to={`/doctor/consultation/${a.id}`}>
+                    <Button className="!py-1.5 !text-xs flex items-center gap-1">
+                      <Video size={14} /> Start Video Consultation
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
       )}
     </div>
   );

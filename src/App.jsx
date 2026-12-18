@@ -1,3 +1,7 @@
+import ConsultationRoom from './pages/patient/ConsultationRoom';
+import DoctorConsultation from './pages/doctor/DoctorConsultation';
+import WorkoutCoach from './pages/patient/WorkoutCoach';
+
 import { Routes, Route, Navigate } from 'react-router-dom';
 import PublicLayout from './components/Layout';
 import DashboardLayout from './components/DashboardLayout';
@@ -32,6 +36,12 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 export default function App() {
   return (
     <Routes>
+      <Route path="/patient/workout/coach" element={<WorkoutCoach />} />
+      <Route path="/patient/workout/coach" element={<WorkoutCoach />} />
+      <Route path="/patient/consultation/:appointmentId" element={<ConsultationRoom />} />
+      <Route path="/patient/consultation/:appointmentId" element={<ConsultationRoom />} />
+<Route path="/doctor/consultation/:appointmentId" element={<DoctorConsultation />} />
+<Route path="/patient/workout/coach" element={<WorkoutCoach />} />
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/find-doctors" element={<FindDoctors />} />

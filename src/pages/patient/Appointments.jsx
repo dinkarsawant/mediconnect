@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileText, Video } from 'lucide-react';
 import { Card, Badge, Button } from '../../components/ui';
 import { prettyDate } from '../../utils/storage';
 import { fetchPatientAppointments } from '../../services/appointmentService';
@@ -79,7 +79,7 @@ export default function Appointments() {
                 <p className="text-xs text-slate-400 mt-1">ID: {a.id}</p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   tone={
                     a.status === 'approved'
@@ -91,6 +91,13 @@ export default function Appointments() {
                 >
                   {String(a.status || 'pending').toUpperCase()}
                 </Badge>
+
+                <Link to={`/patient/consultation/${a.id}`}>
+                  <Button className="!py-1.5 !text-xs flex items-center">
+                    <Video size={14} className="mr-1" /> Video Consultation
+                  </Button>
+                </Link>
+
                 <Link to={`/patient/receipt/${a.id}`}>
                   <Button variant="outline" className="!py-1.5 !text-xs">
                     <FileText size={14} className="mr-1" /> Receipt

@@ -1,262 +1,516 @@
 // src/pages/patient/Workout.jsx
-import { useState } from 'react';
-import { 
-  Dumbbell, Heart, Activity, Flame, Apple, CheckCircle2, 
-  Circle, ArrowRight, ShieldAlert, BicepsFlexed, Footprints, PersonStanding
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  AlertCircle,
+  CalendarDays,
+  Camera,
+  CheckCircle2,
+  Dumbbell,
+  Flame,
+  Play,
+  Sparkles,
+  Target,
+  Timer,
+  TrendingUp,
+  Zap,
 } from 'lucide-react';
-import { Card, Badge } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
+import { Badge, Button, Card, Modal } from '../../components/ui';
+import {
+  EXERCISE_CONFIG,
+  MUSCLE_GROUPS,
+  estimateCalories,
+  fetchWorkoutSessions,
+  getWeeklyDates,
+  saveWorkoutSession,
+} from '../../services/workoutCoachService';
 
-// डेटा स्ट्रक्चर (हर बॉडी पार्ट के लिए)
-const WORKOUT_DATA = {
-  chest: {
-    title: 'Chest Day',
-    icon: Dumbbell,
-    color: 'from-blue-500 to-indigo-600',
-    animationText: 'Pushing & Pressing',
-    exercises: [
-      { name: 'Push-ups', muscle: 'Chest, Triceps', baseReps: '12-15' },
-      { name: 'Dumbbell Bench Press', muscle: 'Mid Chest', baseReps: '8-10' },
-      { name: 'Incline Flyes', muscle: 'Upper Chest', baseReps: '10-12' },
-      { name: 'Cable Crossover', muscle: 'Inner Chest', baseReps: '12' },
-    ],
-    diet: 'High protein (Eggs, Chicken, Paneer), Complex Carbs (Oats, Brown Rice), and healthy fats (Almonds).'
-  },
-  legs: {
-    title: 'Leg Day',
-    icon: Footprints,
-    color: 'from-emerald-500 to-teal-600',
-    animationText: 'Squatting & Lunging',
-    exercises: [
-      { name: 'Bodyweight Squats', muscle: 'Quads, Glutes', baseReps: '15-20' },
-      { name: 'Walking Lunges', muscle: 'Quads, Hamstrings', baseReps: '10 per leg' },
-      { name: 'Calf Raises', muscle: 'Calves', baseReps: '15-20' },
-      { name: 'Leg Press', muscle: 'Full Legs', baseReps: '10-12' },
-    ],
-    diet: 'Complex Carbs for energy (Sweet Potato, Quinoa), Lean Protein (Fish, Tofu), and Hydration (Electrolytes).'
-  },
-  shoulders: {
-    title: 'Shoulder Day',
-    icon: Activity,
-    color: 'from-orange-500 to-red-500',
-    animationText: 'Overhead Pressing',
-    exercises: [
-      { name: 'Overhead Dumbbell Press', muscle: 'Front Delts', baseReps: '8-12' },
-      { name: 'Lateral Raises', muscle: 'Side Delts', baseReps: '12-15' },
-      { name: 'Front Raises', muscle: 'Front Delts', baseReps: '12' },
-      { name: 'Face Pulls', muscle: 'Rear Delts', baseReps: '15' },
-    ],
-    diet: 'Protein-rich diet (Greek Yogurt, Lentils) with Omega-3 (Walnuts, Flaxseeds) for joint health.'
-  },
-  arms: {
-    title: 'Arms (Biceps & Triceps)',
-    icon: BicepsFlexed,
-    color: 'from-purple-500 to-pink-500',
-    animationText: 'Curling & Extending',
-    exercises: [
-      { name: 'Bicep Curls', muscle: 'Biceps', baseReps: '10-12' },
-      { name: 'Hammer Curls', muscle: 'Brachialis', baseReps: '10-12' },
-      { name: 'Tricep Dips (Chair)', muscle: 'Triceps', baseReps: '10-15' },
-      { name: 'Overhead Tricep Extension', muscle: 'Triceps', baseReps: '12' },
-    ],
-    diet: 'High protein for muscle repair (Whey protein, Soy chunks) and Vitamin C (Citrus fruits) for recovery.'
-  },
-  yoga: {
-    title: 'Yoga & Flexibility',
-    icon: PersonStanding,
-    color: 'from-cyan-500 to-blue-400',
-    animationText: 'Stretching & Breathing',
-    exercises: [
-      { name: 'Surya Namaskar', muscle: 'Full Body', baseReps: '5 rounds' },
-      { name: 'Vrikshasana (Tree Pose)', muscle: 'Balance, Core', baseReps: '30 secs each leg' },
-      { name: 'Bhujangasana (Cobra Pose)', muscle: 'Spine, Chest', baseReps: '30 secs hold' },
-      { name: 'Shavasana', muscle: 'Relaxation', baseReps: '5 mins' },
-    ],
-    diet: 'Sattvic diet (Fresh fruits, vegetables, whole grains). Avoid processed and fried foods.'
-  }
-};
+function ExerciseAnimation({ type }) {
+  return (
+    <div
+      className="h-28 w-full rounded-xl flex items-center justify-center overflow-hidden relative"
+      style={{
+        background: 'linear-gradient(135deg, #0f172a 0%, #064e3b 100%)',
+      }}
+    >
+      <svg viewBox="0 0 120 90" className="h-24 w-24">
+        <circle cx="60" cy="18" r="9" fill="#34d399" />
+        {type === 'squat' || type === 'legPress' ? (
+          <g className="animate-pulse">
+            <line x1="60" y1="27" x2="60" y2="50" stroke="#34d399" strokeWidth="4" />
+            <line x1="60" y1="50" x2="44" y2="70" stroke="#22d3ee" strokeWidth="4" />
+            <line x1="44" y1="70" x2="44" y2="84" stroke="#22d3ee" strokeWidth="4" />
+            <line x1="60" y1="50" x2="76" y2="70" stroke="#22d3ee" strokeWidth="4" />
+            <line x1="76" y1="70" x2="76" y2="84" stroke="#22d3ee" strokeWidth="4" />
+          </g>
+        ) : type === 'plank' ? (
+          <g>
+            <line x1="22" y1="52" x2="96" y2="52" stroke="#34d399" strokeWidth="4" />
+            <line x1="28" y1="52" x2="28" y2="72" stroke="#22d3ee" strokeWidth="4" />
+            <line x1="90" y1="52" x2="96" y2="74" stroke="#22d3ee" strokeWidth="4" />
+          </g>
+        ) : (
+          <g>
+            <line x1="60" y1="27" x2="60" y2="52" stroke="#34d399" strokeWidth="4" />
+            <line x1="60" y1="33" x2="42" y2="46" stroke="#fbbf24" strokeWidth="4" />
+            <line x1="42" y1="46" x2="42" y2="28" stroke="#fbbf24" strokeWidth="4" />
+            <line x1="60" y1="33" x2="78" y2="46" stroke="#fbbf24" strokeWidth="4" />
+            <line x1="78" y1="46" x2="78" y2="28" stroke="#fbbf24" strokeWidth="4" />
+            <line x1="60" y1="52" x2="50" y2="80" stroke="#22d3ee" strokeWidth="4" />
+            <line x1="60" y1="52" x2="70" y2="80" stroke="#22d3ee" strokeWidth="4" />
+          </g>
+        )}
+      </svg>
+      <span
+        className="absolute bottom-2 right-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
+        style={{ background: 'rgba(6, 78, 59, 0.9)', color: '#6ee7b7' }}
+      >
+        AI Form Demo
+      </span>
+    </div>
+  );
+}
 
 export default function Workout() {
-  const [goal, setGoal] = useState('muscle'); // 'muscle' या 'fat_loss'
-  const [activeTab, setActiveTab] = useState('chest');
-  const [completed, setCompleted] = useState([]);
+  const { user } = useAuth();
+  const userId = user?.uid || user?.id;
 
-  const currentWorkout = WORKOUT_DATA[activeTab] || WORKOUT_DATA.chest;
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedGroup, setSelectedGroup] = useState('All');
+  const [selectedDayIso, setSelectedDayIso] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [guideExercise, setGuideExercise] = useState(null);
+  const [quickLogMsg, setQuickLogMsg] = useState('');
 
-  const toggleComplete = (exName) => {
-    setCompleted(prev => 
-      prev.includes(exName) ? prev.filter(x => x !== exName) : [...prev, exName]
-    );
+  const weekDays = useMemo(() => getWeeklyDates(new Date()), []);
+
+  const loadSessions = async () => {
+    setLoading(true);
+    const rows = await fetchWorkoutSessions(userId);
+    setSessions(rows);
+    setLoading(false);
   };
 
-  // गोल के हिसाब से रैप्स कैलकुलेट करने वाला फंक्शन
-  const getReps = (baseReps) => {
-    if (goal === 'muscle') return baseReps; // मसल बिल्डिंग के लिए ज्यादा वेट, कम रैप्स
-    return baseReps.replace(/\d+/g, (match) => Number(match) + 4); // फैट लॉस के लिए ज्यादा रैप्स
+  useEffect(() => {
+    loadSessions();
+  }, [userId]);
+
+  const sessionsByDate = useMemo(() => {
+    const map = {};
+    weekDays.forEach((d) => {
+      map[d.iso] = [];
+    });
+    sessions.forEach((s) => {
+      const iso = String(s.created_at || new Date().toISOString()).slice(0, 10);
+      if (!map[iso]) map[iso] = [];
+      map[iso].push(s);
+    });
+    return map;
+  }, [sessions, weekDays]);
+
+  const weeklyTotals = useMemo(() => {
+    let completedDays = 0;
+    let totalReps = 0;
+    let totalCalories = 0;
+    let accuracySum = 0;
+    let accuracyCount = 0;
+
+    weekDays.forEach((d) => {
+      const list = sessionsByDate[d.iso] || [];
+      if (list.length > 0) completedDays += 1;
+      list.forEach((s) => {
+        totalReps += Number(s.reps || 0);
+        totalCalories +=
+          Number(s.calories) ||
+          estimateCalories(5, Number(s.duration_seconds || 60));
+        if (s.accuracy != null) {
+          accuracySum += Number(s.accuracy);
+          accuracyCount += 1;
+        }
+      });
+    });
+
+    return {
+      completedDays,
+      totalReps,
+      totalCalories,
+      avgForm: accuracyCount > 0 ? Math.round(accuracySum / accuracyCount) : 0,
+    };
+  }, [weekDays, sessionsByDate]);
+
+  const exercises = useMemo(() => {
+    const list = Object.values(EXERCISE_CONFIG);
+    if (selectedGroup === 'All') return list;
+    return list.filter((e) => e.muscleGroup === selectedGroup);
+  }, [selectedGroup]);
+
+  const daySessions = sessionsByDate[selectedDayIso] || [];
+
+  const handleQuickLog = async (exercise) => {
+    await saveWorkoutSession({
+      userId,
+      exercise: exercise.name,
+      muscleGroup: exercise.muscleGroup,
+      reps: 12,
+      accuracy: 94,
+      durationSeconds: 120,
+      calories: estimateCalories(exercise.met, 120),
+      sets: 3,
+    });
+    setQuickLogMsg(`${exercise.name} logged to your 7-day tracker!`);
+    await loadSessions();
+    setTimeout(() => setQuickLogMsg(''), 3500);
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-10">
-      
-      {/* हेडर और गोल सेलेक्टर */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Flame className="text-orange-500" /> Advanced Workout Planner
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">Select a body part and achieve your goal.</p>
-        </div>
-        
-        <div className="flex bg-slate-100 p-1 rounded-xl">
-          <button 
-            onClick={() => setGoal('muscle')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${goal === 'muscle' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-600'}`}
-          >
-            Muscle Building
-          </button>
-          <button 
-            onClick={() => setGoal('fat_loss')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${goal === 'fat_loss' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600'}`}
-          >
-            Fat Loss / Fitness
-          </button>
-        </div>
-      </div>
-
-      {/* बॉडी पार्ट सेलेक्शन ग्रिड (एनिमेशन के साथ) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {Object.keys(WORKOUT_DATA).map((key) => {
-          const item = WORKOUT_DATA[key];
-          const Icon = item.icon;
-          const isActive = activeTab === key;
-          
-          return (
-            <button
-              key={key}
-              onClick={() => { setActiveTab(key); setCompleted([]); }}
-              className={`relative overflow-hidden p-4 rounded-2xl border-2 transition-all duration-300 flex flex-col items-center justify-center gap-2 ${
-                isActive 
-                  ? 'border-emerald-500 bg-emerald-50 shadow-md scale-105' 
-                  : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-sm'
-              }`}
+    <div className="space-y-6">
+      {/* HIGH-CONTRAST HERO BANNER (inline styles so Card cannot override) */}
+      <div
+        className="rounded-3xl p-6 md:p-8 shadow-xl border border-emerald-800"
+        style={{
+          background: 'linear-gradient(135deg, #047857 0%, #0f766e 55%, #064e3b 100%)',
+          color: '#ffffff',
+        }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider"
+              style={{ background: 'rgba(255,255,255,0.18)', color: '#fef08a' }}
             >
-              <div className={`p-3 rounded-full ${isActive ? 'bg-emerald-500 text-white animate-bounce' : 'bg-slate-100 text-slate-500'}`}>
-                <Icon size={24} />
-              </div>
-              <span className={`text-sm font-bold ${isActive ? 'text-emerald-800' : 'text-slate-700'}`}>
-                {item.title.split(' ')[0]}
-              </span>
-              {isActive && (
-                <span className="absolute top-2 right-2 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+              <Sparkles size={14} /> Smart India Hackathon · AI Computer Vision
+            </div>
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+              Smart AI Workout Studio
+            </h1>
+            <p className="text-sm md:text-base" style={{ color: '#d1fae5' }}>
+              Track all 7 days, view animated ideal form for every muscle group, and use your webcam with MediaPipe ML to count reps and fix your posture live.
+            </p>
+          </div>
 
-      {/* एक्टिव वर्कआउट डिटेल्स (एनिमेशन के साथ) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* लेफ्ट साइड: एनिमेशन और डाइट */}
-        <div className="space-y-6">
-          {/* एनिमेशन कार्ड */}
-          <Card className="overflow-hidden border-0 p-0 shadow-lg">
-            <div className={`bg-gradient-to-br ${currentWorkout.color} p-8 text-center text-white relative overflow-hidden h-64 flex flex-col items-center justify-center`}>
-              {/* बैकग्राउंड एनिमेशन */}
-              <div className="absolute inset-0 opacity-20">
-                <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent animate-pulse"></div>
+          {/* HUGE UNMISSABLE LAUNCH BUTTON */}
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+            <Link to="/patient/workout/coach">
+              <button
+                type="button"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-7 py-4 rounded-2xl font-extrabold text-base shadow-2xl transition transform hover:scale-105 active:scale-95"
+                style={{
+                  background: 'linear-gradient(135deg, #facc15 0%, #f59e0b 100%)',
+                  color: '#1e293b',
+                  border: '2px solid #fef08a',
+                }}
+              >
+                <Camera size={22} />
+                <span>Launch Live AI Coach</span>
+                <Zap size={18} />
+              </button>
+            </Link>
+            <p className="text-xs text-center" style={{ color: '#a7f3d0' }}>
+              Opens webcam · Real-time pose skeleton · Voice correction
+            </p>
+          </div>
+        </div>
+
+        {/* 4 Stat Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-7">
+          {[
+            {
+              label: 'Weekly Completion',
+              value: `${weeklyTotals.completedDays} / 7`,
+              sub: 'days active',
+              icon: CalendarDays,
+            },
+            {
+              label: 'Calories Burned',
+              value: weeklyTotals.totalCalories,
+              sub: 'kcal this week',
+              icon: Flame,
+            },
+            {
+              label: 'Total Reps',
+              value: weeklyTotals.totalReps,
+              sub: 'AI counted / logged',
+              icon: Dumbbell,
+            },
+            {
+              label: 'Avg AI Form Score',
+              value: `${weeklyTotals.avgForm}%`,
+              sub: 'posture accuracy',
+              icon: TrendingUp,
+            },
+          ].map(({ label, value, sub, icon: Icon }) => (
+            <div
+              key={label}
+              className="rounded-2xl p-4"
+              style={{
+                background: 'rgba(255,255,255,0.14)',
+                border: '1px solid rgba(255,255,255,0.22)',
+              }}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold" style={{ color: '#a7f3d0' }}>
+                <Icon size={15} /> {label}
               </div>
-              
-              {/* पल्सिंग आइकॉन */}
-              <div className="relative z-10 animate-bounce mb-4">
-                <currentWorkout.icon size={80} className="opacity-90 drop-shadow-lg" />
-              </div>
-              <h2 className="text-2xl font-extrabold tracking-widest uppercase relative z-10">
-                {currentWorkout.animationText}
-              </h2>
-              <p className="text-sm mt-2 font-medium bg-black/20 px-3 py-1 rounded-full relative z-10">
-                {goal === 'muscle' ? 'Focus: Heavy Weight & Strength' : 'Focus: Endurance & Cardio'}
+              <p className="text-2xl font-extrabold mt-1" style={{ color: '#ffffff' }}>
+                {value}
+              </p>
+              <p className="text-[11px]" style={{ color: '#d1fae5' }}>
+                {sub}
               </p>
             </div>
-          </Card>
+          ))}
+        </div>
+      </div>
 
-          {/* डाइट सजेशन */}
-          <Card className="p-5 border-emerald-100 bg-emerald-50/50">
-            <h3 className="font-bold text-emerald-900 flex items-center gap-2 mb-3">
-              <Apple size={18} /> Diet Suggestion
-            </h3>
-            <p className="text-sm text-emerald-800 leading-relaxed font-medium">
-              {currentWorkout.diet}
+      {quickLogMsg && (
+        <div className="bg-emerald-50 border-2 border-emerald-300 text-emerald-800 p-3 rounded-xl text-sm font-bold">
+          {quickLogMsg}
+        </div>
+      )}
+
+      {/* 7-Day Weekly Tracker */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <CalendarDays className="text-emerald-600" size={20} />
+              7-Day Weekly Activity Record
+            </h2>
+            <p className="text-xs text-slate-500">
+              Click any day to inspect logged workouts and AI form scores.
             </p>
-            <div className="mt-4 flex items-center gap-2 text-xs font-bold text-emerald-600 bg-white p-2 rounded-lg border border-emerald-100">
-              <ShieldAlert size={14} /> Drink 3-4 liters of water today.
-            </div>
-          </Card>
+          </div>
+          <Badge tone="green">Synced with Supabase</Badge>
         </div>
 
-        {/* राइट साइड: एक्सरसाइज लिस्ट */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              Today's Exercises <Badge tone="blue">{currentWorkout.exercises.length} Exercises</Badge>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          {weekDays.map((d) => {
+            const list = sessionsByDate[d.iso] || [];
+            const done = list.length > 0;
+            const active = selectedDayIso === d.iso;
+            return (
+              <button
+                key={d.iso}
+                type="button"
+                onClick={() => setSelectedDayIso(d.iso)}
+                className={`rounded-2xl border p-3 text-left transition ${
+                  active
+                    ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/30'
+                    : done
+                    ? 'border-emerald-300 bg-emerald-50/50 hover:border-emerald-500'
+                    : d.isRest
+                    ? 'border-slate-200 bg-slate-50'
+                    : 'border-slate-200 bg-white hover:border-emerald-400'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase text-slate-500">
+                    {d.label}
+                  </span>
+                  {d.isToday && (
+                    <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">
+                      TODAY
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-400">{d.displayDate}</p>
+                <p className="mt-1.5 text-xs font-bold text-slate-800 line-clamp-2">
+                  {d.focus}
+                </p>
+                <div className="mt-2 flex items-center justify-between text-[11px]">
+                  {done ? (
+                    <span className="text-emerald-700 font-bold flex items-center gap-1">
+                      <CheckCircle2 size={13} /> {list.length} done
+                    </span>
+                  ) : d.isRest ? (
+                    <span className="text-slate-500">Rest Day</span>
+                  ) : (
+                    <span className="text-slate-400">Pending</span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-slate-800">
+              Logged Sessions on {selectedDayIso}
             </h3>
-            <span className="text-sm font-semibold text-slate-500">
-              {completed.length} / {currentWorkout.exercises.length} Done
+            <span className="text-xs text-slate-500">
+              {daySessions.length} session(s)
             </span>
           </div>
-
-          <div className="space-y-3">
-            {currentWorkout.exercises.map((ex, index) => {
-              const isDone = completed.includes(ex.name);
-              return (
-                <div 
-                  key={index}
-                  onClick={() => toggleComplete(ex.name)}
-                  className={`cursor-pointer transition-all duration-300 p-5 rounded-2xl border-2 flex items-center gap-4 ${
-                    isDone ? 'bg-slate-50 border-slate-200 opacity-60' : 'bg-white border-slate-200 hover:border-emerald-400 shadow-sm'
-                  }`}
+          {daySessions.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No workout logged yet for this day. Launch the AI Coach or click Quick Log on any exercise below.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {daySessions.map((s, idx) => (
+                <div
+                  key={s.id || idx}
+                  className="bg-white rounded-xl border border-slate-200 p-3 text-xs space-y-1"
                 >
-                  {isDone ? (
-                    <CheckCircle2 size={28} className="text-emerald-500 shrink-0" />
-                  ) : (
-                    <Circle size={28} className="text-slate-300 shrink-0" />
-                  )}
-                  
-                  <div className="flex-1">
-                    <h4 className={`font-bold text-lg ${isDone ? 'text-slate-500 line-through' : 'text-slate-800'}`}>
-                      {ex.name}
-                    </h4>
-                    <p className="text-sm text-slate-500 font-medium">{ex.muscle}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800">{s.exercise}</span>
+                    <Badge tone={(s.accuracy || 0) >= 80 ? 'green' : 'amber'}>
+                      {s.accuracy || 0}% Form
+                    </Badge>
                   </div>
-
-                  <div className="text-right shrink-0">
-                    <p className="text-xs text-slate-400 font-bold uppercase">Sets & Reps</p>
-                    <p className="font-extrabold text-slate-800 text-lg">
-                      3 <span className="text-sm text-slate-400 mx-1">x</span> {getReps(ex.baseReps)}
-                    </p>
-                  </div>
+                  <p className="text-slate-500">
+                    Reps: <b>{s.reps || 0}</b> · Time:{' '}
+                    <b>{s.duration_seconds || 0}s</b> · Cal:{' '}
+                    <b>
+                      {s.calories ||
+                        estimateCalories(4.5, s.duration_seconds || 60)}{' '}
+                      kcal
+                    </b>
+                  </p>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Muscle-Wise Exercise Library */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Target className="text-emerald-600" size={20} />
+              Muscle-Wise AI Exercise Library
+            </h2>
+            <p className="text-xs text-slate-500">
+              View animated form guides, quick-log sets, or launch the live camera coach.
+            </p>
           </div>
 
-          <div className="bg-slate-900 text-white p-5 rounded-2xl flex items-center justify-between mt-6">
-            <div>
-              <p className="font-bold text-lg">Finished your workout?</p>
-              <p className="text-sm text-slate-400">Log your progress to keep your streak alive.</p>
-            </div>
-            <button 
-              onClick={() => { setCompleted([]); alert('Workout logged successfully!'); }}
-              className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl font-bold transition flex items-center gap-2"
-            >
-              Log Workout <ArrowRight size={16} />
-            </button>
+          <div className="flex flex-wrap gap-1.5">
+            {MUSCLE_GROUPS.map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setSelectedGroup(g)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  selectedGroup === g
+                    ? 'bg-emerald-600 text-white shadow'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {g}
+              </button>
+            ))}
           </div>
         </div>
 
+        {loading ? (
+          <p className="text-sm text-slate-500">Loading workout library...</p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {exercises.map((ex) => (
+              <Card key={ex.id} className="p-4 flex flex-col justify-between gap-3">
+                <div className="space-y-3">
+                  <ExerciseAnimation type={ex.demoType} />
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-slate-900">{ex.name}</h3>
+                      <p className="text-xs text-emerald-700 font-semibold">
+                        {ex.muscleGroup} · {ex.targetMuscles}
+                      </p>
+                    </div>
+                    <Badge tone="blue">{ex.difficulty}</Badge>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {ex.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                  <Button
+                    variant="outline"
+                    onClick={() => setGuideExercise(ex)}
+                    className="!py-1.5 !text-xs flex items-center gap-1"
+                  >
+                    <Play size={13} /> Form Guide
+                  </Button>
+                  <Button
+                    variant="soft"
+                    onClick={() => handleQuickLog(ex)}
+                    className="!py-1.5 !text-xs flex items-center gap-1"
+                  >
+                    <Timer size={13} /> Quick Log
+                  </Button>
+                  <Link to={`/patient/workout/coach?exercise=${ex.id}`} className="flex-1">
+                    <Button className="w-full !py-1.5 !text-xs flex items-center justify-center gap-1">
+                      <Camera size={13} /> AI Coach
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Safety Note */}
+      <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 flex items-start gap-3">
+        <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={20} />
+        <div className="text-xs text-amber-900 space-y-1">
+          <p className="font-bold text-sm">AI Form Coach Safety Note</p>
+          <p>
+            Keep your full body visible in the webcam frame with good lighting. Stop immediately if you feel sharp pain, dizziness, or chest discomfort.
+          </p>
+        </div>
+      </div>
+
+      {/* Animated Form Guide Modal */}
+      <Modal
+        open={!!guideExercise}
+        onClose={() => setGuideExercise(null)}
+        title={guideExercise ? `Ideal Form: ${guideExercise.name}` : ''}
+      >
+        {guideExercise && (
+          <div className="space-y-4">
+            <ExerciseAnimation type={guideExercise.demoType} />
+            <div>
+              <p className="text-xs font-bold uppercase text-slate-500">
+                Target Muscles
+              </p>
+              <p className="text-sm font-semibold text-emerald-700">
+                {guideExercise.targetMuscles}
+              </p>
+            </div>
+            <p className="text-sm text-slate-600">{guideExercise.description}</p>
+            <div>
+              <p className="text-xs font-bold uppercase text-slate-500 mb-1">
+                Key Form Cues
+              </p>
+              <ul className="space-y-1.5 text-xs text-slate-700">
+                {guideExercise.cues.map((c) => (
+                  <li key={c} className="flex items-start gap-2">
+                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link
+              to={`/patient/workout/coach?exercise=${guideExercise.id}`}
+              onClick={() => setGuideExercise(null)}
+            >
+              <Button className="w-full flex items-center justify-center gap-2 !py-3">
+                <Camera size={16} /> Start Live AI Camera Coach
+              </Button>
+            </Link>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
